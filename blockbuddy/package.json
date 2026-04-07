@@ -1,0 +1,30 @@
+{
+  "name": "blockbuddy",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "compile": "npx hardhat compile",
+    "test": "npx hardhat test",
+    "node": "npx hardhat node",
+    "deploy:local": "npx hardhat ignition deploy ./ignition/modules/Deploy.ts --network localhost",
+    "deploy:sepolia": "npx hardhat ignition deploy ./ignition/modules/Deploy.ts --network sepolia",
+    "update-config": "node scripts/update-config.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": "blockbuddy dapp - neighbourhood help on-chain",
+  "dependencies": {
+    "@openzeppelin/contracts": "^5.0.0",
+    "express": "^5.1.0"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-ignition": "^0.15.0",
+    "@nomicfoundation/hardhat-toolbox": "^5.0.0",
+    "dotenv": "^16.0.0",
+    "hardhat": "^2.22.0",
+    "ts-node": "^10.9.0",
+    "typescript": "^5.0.0"
+  }
+}

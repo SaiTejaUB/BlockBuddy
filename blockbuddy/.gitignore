@@ -1,0 +1,14 @@
+node_modules/
+artifacts/
+cache/
+typechain-types/
+ignition/deployments/
+
+# mac junk files
+.DS_Store
+
+# environment variables — never commit this
+.env
+
+# auto-generated after deployment by: npm run update-config
+src/config.js

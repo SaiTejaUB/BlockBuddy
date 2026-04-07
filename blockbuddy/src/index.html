@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BlockBuddy</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <div id="header">
+    <div id="header-left">
+      <span id="logo">BlockBuddy</span>
+      <span id="tagline">your neighbourhood on-chain</span>
+    </div>
+    <div id="header-right">
+      <span id="account-display">not connected</span>
+      <button id="connect-btn" onclick="connectWallet()">connect wallet</button>
+    </div>
+  </div>
+
+  <div id="nav">
+    <button class="nav-btn active" onclick="showTab('requests')">help requests</button>
+    <button class="nav-btn" onclick="showTab('rentals')">rentals</button>
+    <button class="nav-btn" onclick="showTab('ratings')">ratings</button>
+  </div>
+
+  <div id="status-bar" class="hidden"></div>
+
+  <!-- HELP REQUESTS TAB -->
+  <div id="tab-requests" class="tab">
+
+    <div class="section-box">
+      <h2>post a request</h2>
+      <input type="text" id="req-title" placeholder="what do you need help with?" />
+      <textarea id="req-desc" placeholder="describe your request (e.g. need help carrying groceries, 2nd floor, tuesday afternoon)"></textarea>
+      <select id="req-category">
+        <option value="0">grocery run</option>
+        <option value="1">furniture / moving</option>
+        <option value="2">repairs</option>
+        <option value="3">other</option>
+      </select>
+      <input type="number" id="req-reward" placeholder="reward in tokens (e.g. 5)" min="0" />
+      <button onclick="postRequest()">post request</button>
+    </div>
+
+    <div class="section-box">
+      <h2>open requests</h2>
+      <button onclick="loadRequests()">refresh</button>
+      <div id="requests-list">
+        <p class="empty-msg">click refresh to load requests</p>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- RENTALS TAB -->
+  <div id="tab-rentals" class="tab hidden">
+
+    <div class="section-box">
+      <h2>list an item for rent</h2>
+      <input type="text" id="rent-item" placeholder="item name (e.g. power drill, ladder)" />
+      <textarea id="rent-desc" placeholder="describe the item and any conditions"></textarea>
+      <input type="number" id="rent-price" placeholder="price per day in tokens" min="0" />
+      <input type="number" id="rent-deposit" placeholder="deposit amount in tokens" min="0" />
+      <button onclick="listItem()">list item</button>
+    </div>
+
+    <div class="section-box">
+      <h2>available items</h2>
+      <button onclick="loadItems()">refresh</button>
+      <div id="items-list">
+        <p class="empty-msg">click refresh to load items</p>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- RATINGS TAB -->
+  <div id="tab-ratings" class="tab hidden">
+
+    <div class="section-box">
+      <h2>rate a neighbour</h2>
+      <input type="text" id="rate-address" placeholder="neighbour wallet address (0x...)" />
+      <div id="stars-input">
+        <span>rating:</span>
+        <button class="star-btn" onclick="setStar(1)">★</button>
+        <button class="star-btn" onclick="setStar(2)">★</button>
+        <button class="star-btn" onclick="setStar(3)">★</button>
+        <button class="star-btn" onclick="setStar(4)">★</button>
+        <button class="star-btn" onclick="setStar(5)">★</button>
+        <span id="star-count">none selected</span>
+      </div>
+      <textarea id="rate-comment" placeholder="leave a comment (optional)"></textarea>
+      <button onclick="submitRating()">submit rating</button>
+    </div>
+
+    <div class="section-box">
+      <h2>check reputation</h2>
+      <input type="text" id="lookup-address" placeholder="wallet address to look up (0x...)" />
+      <button onclick="lookupRating()">look up</button>
+      <div id="rating-result"></div>
+    </div>
+
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/ethers@6.7.0/dist/ethers.umd.min.js"></script>
+  <!-- config.js is auto-generated after deployment (npm run update-config) -->
+  <!-- it sets window.CONTRACT_ADDRESS so app.js knows which contract to talk to -->
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+
+</body>
+</html>
