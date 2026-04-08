@@ -36,6 +36,16 @@ var YODA_ABI = [
 var provider, signer, contract, yodaContract, yodaDecimals;
 var selectedStar = 0; // tracks which star the user clicked in the rating UI
 
+function getReadableError(err) {
+  if (!err) return "something went wrong";
+  if (err.reason) return err.reason;
+  if (err.revert && err.revert.args && err.revert.args[0]) return err.revert.args[0];
+  if (err.info && err.info.error && err.info.error.message) return err.info.error.message;
+  if (err.shortMessage) return err.shortMessage;
+  if (err.message) return err.message;
+  return "something went wrong";
+}
+
 async function connectWallet() {
   if (!window.ethereum) {
     showStatus("MetaMask not found", "err");
@@ -71,7 +81,7 @@ async function connectWallet() {
     document.getElementById("connect-btn").disabled = true;
     showStatus("wallet connected!", "ok");
   } catch (err) {
-    showStatus("error: " + err.message, "err");
+    showStatus("error: " + getReadableError(err), "err");
   }
 }
 
@@ -122,7 +132,7 @@ async function postRequest() {
     document.getElementById("req-reward").value = "";
     loadRequests();
   } catch (err) {
-    showStatus("error: " + err.message, "err");
+    showStatus("error: " + getReadableError(err), "err");
   }
 }
 
@@ -169,10 +179,11 @@ async function acceptRequest(id) {
     showStatus("accepted!", "ok");
     loadRequests();
   } catch (err) {
-    if (err.reason === "cannot accept your own request") {
+    var errorMessage = getReadableError(err);
+    if (errorMessage === "cannot accept your own request") {
       showStatus("you can't accept your own request", "err");
     } else {
-      showStatus("error: " + err.message, "err");
+      showStatus("error: " + errorMessage, "err");
     }
   }
 }
@@ -186,7 +197,7 @@ async function markDone(id) {
     showStatus("done!", "ok");
     loadRequests();
   } catch (err) {
-    showStatus("error: " + err.message, "err");
+    showStatus("error: " + getReadableError(err), "err");
   }
 }
 
@@ -212,7 +223,7 @@ async function listItem() {
     document.getElementById("rent-deposit").value = "";
     loadItems();
   } catch (err) {
-    showStatus("error: " + err.message, "err");
+    showStatus("error: " + getReadableError(err), "err");
   }
 }
 
@@ -244,7 +255,7 @@ async function loadItems() {
       list.appendChild(card);
     }
   } catch (err) {
-    list.innerHTML = "<p>error: " + err.message + "</p>";
+    list.innerHTML = "<p>error: " + getReadableError(err) + "</p>";
   }
 }
 
@@ -274,7 +285,12 @@ async function rentItem(id) {
     showStatus("item rented!", "ok");
     loadItems();
   } catch (err) {
-    showStatus("error: " + err.message, "err");
+    var errorMessage = getReadableError(err);
+    if (errorMessage === "cannot rent your own item") {
+      showStatus("you can't rent your own item", "err");
+    } else {
+      showStatus("error: " + errorMessage, "err");
+    }
   }
 }
 
@@ -287,7 +303,7 @@ async function returnItem(id) {
     showStatus("returned!", "ok");
     loadItems();
   } catch (err) {
-    showStatus("error: " + err.message, "err");
+    showStatus("error: " + getReadableError(err), "err");
   }
 }
 
@@ -318,7 +334,7 @@ async function submitRating() {
     document.getElementById("rate-comment").value = "";
     setStar(0);
   } catch (err) {
-    showStatus("error: " + err.message, "err");
+    showStatus("error: " + getReadableError(err), "err");
   }
 }
 
@@ -344,7 +360,7 @@ async function lookupRating() {
 
     resultBox.innerHTML = "<strong>" + addr.slice(0, 6) + "..." + addr.slice(-4) + "</strong><br>" + stars + "<br>" + avg + " from " + count + " rating(s)";
   } catch (err) {
-    resultBox.textContent = "error: " + err.message;
+    resultBox.textContent = "error: " + getReadableError(err);
   }
 }
 
