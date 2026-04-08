@@ -8,8 +8,9 @@
     "test": "npx hardhat test",
     "node": "npx hardhat node",
     "deploy:local": "npx hardhat ignition deploy ./ignition/modules/Deploy.ts --network localhost",
-    "deploy:sepolia": "npx hardhat ignition deploy ./ignition/modules/Deploy.ts --network sepolia",
-    "update-config": "node scripts/update-config.js"
+    "deploy:sepolia": "npx hardhat ignition deploy ./ignition/modules/DeploySepolia.ts --network sepolia",
+    "update-config": "node scripts/update-config.js",
+    "update-config:sepolia": "node scripts/update-config.js 11155111"
   },
   "keywords": [],
   "author": "",

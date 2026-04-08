@@ -1,18 +1,26 @@
 // after you deploy the contract, this script reads the new address
 // and writes it into src/config.js so the frontend knows where to find it
 //
-// run after deploying: npm run update-config
+// local:   npm run update-config
+// sepolia: npm run update-config:sepolia
 
 const fs = require("fs");
 const path = require("path");
 
-// hardhat saves the deployed addresses here after npm run deploy:local
-const deploymentsFile = path.join(__dirname, "..", "ignition", "deployments", "chain-31337", "deployed_addresses.json");
+// defaults to local hardhat chain, pass 11155111 as an argument for sepolia
+const chainId = process.argv[2] || "31337";
+const isLocal = chainId === "31337";
+
+const deploymentsFile = path.join(__dirname, "..", "ignition", "deployments", `chain-${chainId}`, "deployed_addresses.json");
 
 if (!fs.existsSync(deploymentsFile)) {
-  console.error("\nNo deployment found. Did you run npm run deploy:local first?");
-  console.error("  terminal 1: npm run node");
-  console.error("  terminal 2: npm run deploy:local\n");
+  if (isLocal) {
+    console.error("\nNo local deployment found. Did you run npm run deploy:local first?");
+    console.error("  terminal 1: npm run node");
+    console.error("  terminal 2: npm run deploy:local\n");
+  } else {
+    console.error("\nNo Sepolia deployment found. Did you run npm run deploy:sepolia first?");
+  }
   process.exit(1);
 }
 

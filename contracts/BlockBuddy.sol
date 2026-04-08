@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.20;
 
-import "./YodaToken.sol";
+import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 // main contract for the app
 // handles help requests, item rentals, and ratings between neighbours
 contract BlockBuddy {
 
-    YodaToken public yoda; // the token contract, stored so we can call transfer etc
+    IERC20 public yoda; // the token contract, stored so we can call transfer etc
     address public owner;  // whoever deployed this contract
 
     // a help request posted by a neighbour
@@ -82,7 +82,7 @@ contract BlockBuddy {
     // yodaAddress is the deployed YodaToken contract we want to use
     constructor(address yodaAddress) {
         owner = msg.sender;
-        yoda = YodaToken(yodaAddress);
+        yoda = IERC20(yodaAddress);
     }
 
     // anyone can post a request, reward is optional (pass 0 if you don't want to offer tokens)

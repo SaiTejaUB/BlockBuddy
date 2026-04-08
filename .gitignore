@@ -1,14 +1,36 @@
+# ── Dependencies ────────────────────────────────────────────────────────────
 node_modules/
+
+# ── Hardhat build outputs ────────────────────────────────────────────────────
 artifacts/
 cache/
 typechain-types/
+
+# ── Deployment artifacts (machine-specific, regenerated on deploy) ───────────
 ignition/deployments/
 
-# mac junk files
-.DS_Store
-
-# environment variables — never commit this
-.env
-
-# auto-generated after deployment by: npm run update-config
+# ── Auto-generated frontend config (regenerated after each deploy) ───────────
 src/config.js
+
+# ── Secrets — never commit these ────────────────────────────────────────────
+.env
+*.pem
+*.key
+
+# ── OS junk ─────────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+
+# ── Editor/IDE ───────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# ── Logs ────────────────────────────────────────────────────────────────────
+*.log
+npm-debug.log*
+
+# ── Temp ────────────────────────────────────────────────────────────────────
+*.tmp
+*.bak

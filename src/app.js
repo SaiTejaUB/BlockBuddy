@@ -28,10 +28,12 @@ var CONTRACT_ABI = [
 // we only need approve() from the token contract
 // before spending someone's tokens the contract needs their permission
 var YODA_ABI = [
-  "function approve(address spender, uint256 amount) public returns (bool)"
+  "function approve(address spender, uint256 amount) public returns (bool)",
+  "function balanceOf(address account) public view returns (uint256)",
+  "function decimals() public view returns (uint8)"
 ];
 
-var provider, signer, contract, yodaContract;
+var provider, signer, contract, yodaContract, yodaDecimals;
 var selectedStar = 0; // tracks which star the user clicked in the rating UI
 
 async function connectWallet() {
@@ -46,12 +48,22 @@ async function connectWallet() {
     provider = new ethers.BrowserProvider(window.ethereum);
     signer = await provider.getSigner(); // signer = the connected wallet, used to send txs
 
+    // make sure the user is on Sepolia before doing anything
+    var network = await provider.getNetwork();
+    if (network.chainId !== 11155111n) {
+      showStatus("wrong network — please switch MetaMask to Sepolia testnet", "err");
+      return;
+    }
+
     contract = new ethers.Contract(CONTRACT_ADDRESS, CONTRACT_ABI, signer);
 
     // get the yoda token address from the main contract
     // we need a reference to it for approve() calls before token transfers
     var yodaAddress = await contract.yoda();
     yodaContract = new ethers.Contract(yodaAddress, YODA_ABI, signer);
+
+    // read the actual decimals from the token so we parse/format amounts correctly
+    yodaDecimals = await yodaContract.decimals();
 
     // show a shortened version of the address in the header
     document.getElementById("account-display").textContent = accounts[0].slice(0, 6) + "..." + accounts[0].slice(-4);
@@ -85,11 +97,16 @@ async function postRequest() {
   if (!title || !desc) { showStatus("fill in title and description", "err"); return; }
 
   try {
-    var rewardVal = reward ? ethers.parseEther(reward) : 0;
+    var rewardVal = reward ? ethers.parseUnits(reward, yodaDecimals) : 0n;
 
     // if there's a reward, we have to approve the transfer first
     // the contract calls transferFrom() which needs prior approval from the user
     if (rewardVal > 0) {
+      var balance = await yodaContract.balanceOf(await signer.getAddress());
+      if (balance < rewardVal) {
+        showStatus("not enough YODA — you have " + ethers.formatUnits(balance, yodaDecimals) + " but need " + reward, "err");
+        return;
+      }
       showStatus("approving tokens...");
       var approveTx = await yodaContract.approve(CONTRACT_ADDRESS, rewardVal);
       await approveTx.wait();
@@ -132,7 +149,7 @@ async function loadRequests() {
       card.innerHTML =
         "<div class='card-title'>" + r[0] + " <span class='badge " + statuses[status] + "'>" + statuses[status] + "</span></div>" +
         "<div class='card-desc'>" + r[1] + "</div>" +
-        "<div class='card-meta'>category: " + categories[Number(r[2])] + " | reward: " + ethers.formatEther(r[3]) + " tokens</div>" +
+        "<div class='card-meta'>category: " + categories[Number(r[2])] + " | reward: " + ethers.formatUnits(r[3], yodaDecimals) + " tokens</div>" +
         (status === 0 ? "<button class='accept-btn' onclick='acceptRequest(" + i + ")'>accept</button>" : "") +
         (status === 1 ? "<button onclick='markDone(" + i + ")'>mark complete</button>" : "");
 
@@ -152,7 +169,11 @@ async function acceptRequest(id) {
     showStatus("accepted!", "ok");
     loadRequests();
   } catch (err) {
-    showStatus("error: " + err.message, "err");
+    if (err.reason === "cannot accept your own request") {
+      showStatus("you can't accept your own request", "err");
+    } else {
+      showStatus("error: " + err.message, "err");
+    }
   }
 }
 
@@ -182,7 +203,7 @@ async function listItem() {
   try {
     showStatus("listing item...");
     // ethers.parseEther converts a human-readable number like "5" to wei (5 * 10^18)
-    var tx = await contract.listItem(name, desc, ethers.parseEther(price), ethers.parseEther(deposit || "0"));
+    var tx = await contract.listItem(name, desc, ethers.parseUnits(price, yodaDecimals), ethers.parseUnits(deposit || "0", yodaDecimals));
     await tx.wait();
     showStatus("item listed!", "ok");
     document.getElementById("rent-item").value = "";
@@ -215,7 +236,7 @@ async function loadItems() {
       card.innerHTML =
         "<div class='card-title'>" + item[0] + " <span class='badge " + (isRented ? "taken" : "open") + "'>" + (isRented ? "rented" : "available") + "</span></div>" +
         "<div class='card-desc'>" + item[1] + "</div>" +
-        "<div class='card-meta'>" + ethers.formatEther(item[2]) + " tokens/day | deposit: " + ethers.formatEther(item[3]) + " tokens</div>" +
+        "<div class='card-meta'>" + ethers.formatUnits(item[2], yodaDecimals) + " tokens/day | deposit: " + ethers.formatUnits(item[3], yodaDecimals) + " tokens</div>" +
         (!isRented
           ? "<input type='number' id='days-" + i + "' placeholder='how many days?' min='1' /> <button class='accept-btn' onclick='rentItem(" + i + ")'>rent</button>"
           : "<button onclick='returnItem(" + i + ")'>return item</button>");
@@ -238,7 +259,11 @@ async function rentItem(id) {
     // total = (price per day * number of days) + deposit
     var totalCost = (item[2] * BigInt(days)) + item[3];
 
-    // have to approve the full amount before the contract can pull tokens
+    var balance = await yodaContract.balanceOf(await signer.getAddress());
+    if (balance < totalCost) {
+      showStatus("not enough YODA — you have " + ethers.formatUnits(balance, yodaDecimals) + " but need " + ethers.formatUnits(totalCost, yodaDecimals), "err");
+      return;
+    }
     showStatus("approving tokens...");
     var approveTx = await yodaContract.approve(CONTRACT_ADDRESS, totalCost);
     await approveTx.wait();
