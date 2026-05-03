@@ -1,216 +1,273 @@
 # BlockBuddy
 
-A neighbourhood help app built on Ethereum. Residents can post help requests, rent out tools and items, and rate each other — all on-chain using YODA tokens.
+BlockBuddy is a small neighborhood marketplace dapp on Ethereum Sepolia. People can connect a wallet, post help requests with optional YODA rewards, list items/tools for rent, pay with the class YODA token, return rented items to get deposits back, and rate other wallets after interacting.
 
-**Live on Sepolia testnet** — uses the real YODA token (`0xbd27d0b7F9fedb5A2A2C3ceF5dC9c70f3CF64Af2`).
+The live version uses the class YODA token on Sepolia:
 
----
-
-## What's in this project
-
-```
-blockbuddy/
-  contracts/
-    BlockBuddy.sol      main contract (requests, rentals, ratings)
-    YodaToken.sol       ERC-20 used only for local test deployments
-  ignition/
-    modules/
-      Deploy.ts         local deploy — deploys a test YodaToken + BlockBuddy
-      DeploySepolia.ts  Sepolia deploy — uses real YODA, deploys only BlockBuddy
-  scripts/
-    update-config.js    reads deployed address and writes src/config.js
-  src/
-    index.html
-    style.css
-    app.js
-    config.js           auto-generated after deploy — do not edit manually
-  test/
-    BlockBuddy.test.ts  automated contract tests
-  hardhat.config.ts     Hardhat config (networks, Solidity version)
-  index.js              tiny Express server that serves the frontend
-  .env.example          template for environment variables
+```text
+0xbd27d0b7F9fedb5A2A2C3ceF5dC9c70f3CF64Af2
 ```
 
----
+The current BlockBuddy contract address is generated into `src/config.js` after deploy. That file is ignored by git because it changes whenever the contract is redeployed.
 
-## Prerequisites
+## what it does
 
-- **Node.js v18+** — https://nodejs.org (`node --version` to check)
-- **MetaMask** — https://metamask.io
-- **YODA tokens** on Sepolia to post rewarded requests or rent items
+- help requests: a poster can lock a YODA reward in the contract, another wallet can accept, and the poster can mark it complete to pay the helper.
+- rentals/products: a user can list an item with a visible Product ID, daily price, and deposit. A renter pays the rental cost plus deposit in YODA.
+- deposit return: the rental fee goes to the item owner, while the deposit stays in the contract until the renter returns the item.
+- ratings: users can rate wallets 1-5 stars and leave comments. The comments are stored in `UserRated` event logs and shown in the UI.
+- wallet visibility: request/rental cards show the relevant wallet addresses and include quick rate buttons to make the rating flow less annoying.
+- comments feed: the ratings tab can load recent rating comments from on-chain events.
 
----
+## project layout
 
-## Sepolia setup (main flow — uses real YODA)
+```text
+contracts/
+  BlockBuddy.sol        main marketplace contract
+  YodaToken.sol         local test token only, not used for Sepolia
 
-This is the primary way to run BlockBuddy. It connects to the real YODA token on Sepolia testnet.
+ignition/modules/
+  Deploy.ts            local deploy with fake YODA
+  DeploySepolia.ts     Sepolia deploy using the class YODA token
 
-### Step 1 — install dependencies
+scripts/
+  update-config.js     reads Ignition output and writes src/config.js
+
+src/
+  index.html           frontend markup
+  style.css            frontend styling
+  app.js               MetaMask + ethers frontend logic
+  config.js            generated after deploy, gitignored
+
+test/
+  BlockBuddy.test.ts   Hardhat tests
+
+index.js               tiny Express server for the frontend
+hardhat.config.ts      compile, test, and deployment config
+```
+
+## design notes
+
+YODA was provided as an external class token, so BlockBuddy uses the standard `IERC20` interface instead of owning or changing the token contract. Payments use the normal ERC-20 `approve` plus `transferFrom` pattern: the user approves BlockBuddy, then BlockBuddy pulls exactly the needed amount during the action.
+
+The frontend reads `decimals()` from the YODA token instead of assuming 18 decimals. This matters because the Sepolia YODA token uses 2 decimals, while the local test token uses the usual 18.
+
+For rentals, deposits are held in the BlockBuddy contract and returned through `returnItem`. There is no owner/admin rescue withdrawal in the final contract, so deposits and rewards are not withdrawable by the deployer.
+
+Product/request identifiers are the array indexes in the contract. The UI shows them as `Product ID #...` and `Request ID #...`, which lines up with the project requirement for visible item identifiers.
+
+Ratings are intentionally simple: a wallet can rate another wallet once, and the written comment is emitted as an event instead of stored in contract storage. The UI reads those `UserRated` logs to show recent comments.
+
+## prerequisites
+
+- Node.js v18+
+- MetaMask
+- Sepolia ETH for gas
+- YODA tokens on Sepolia for paid actions
+- an RPC URL from Alchemy, Infura, or another Sepolia RPC provider
+
+## first-time Sepolia setup
+
+Install dependencies:
 
 ```bash
 npm install
 ```
 
-### Step 2 — create your .env file
+Create `.env`:
 
 ```bash
 cp .env.example .env
 ```
 
-Open `.env` and fill in:
+Fill in:
 
-```
+```env
 SEPOLIA_RPC_URL=https://eth-sepolia.g.alchemy.com/v2/YOUR_KEY
 PRIVATE_KEY=your_wallet_private_key_without_0x_prefix
 ```
 
-- **RPC URL**: free from https://alchemy.com or https://infura.io — create a project, select Ethereum Sepolia, copy the HTTPS endpoint
-- **Private key**: MetaMask → account icon → Account Details → Export Private Key
-- **Sepolia ETH** (for gas): https://sepoliafaucet.com
+Use a dev wallet, not your main wallet. `.env` is gitignored and should never be committed.
 
-> Use a dedicated dev wallet. Never commit `.env` — it's in `.gitignore`.
-
-### Step 3 — compile and deploy
+Compile:
 
 ```bash
 npm run compile
+```
+
+Deploy to Sepolia:
+
+```bash
 npm run deploy:sepolia
 ```
 
-`deploy:sepolia` uses `DeploySepolia.ts` which skips deploying a new token and passes the real YODA address directly to BlockBuddy's constructor. You'll see the deployed BlockBuddy address in the output.
+Hardhat/Ignition will ask you to confirm the Sepolia network. Type `yes`.
 
-### Step 4 — sync the address to the frontend
+After deployment, generate the frontend config:
 
 ```bash
 npm run update-config:sepolia
 ```
 
-This reads `ignition/deployments/chain-11155111/deployed_addresses.json` and writes `src/config.js` automatically.
+This writes the new BlockBuddy address into `src/config.js`.
 
-### Step 5 — start the app
+Start the frontend server:
 
 ```bash
 npm start
 ```
 
-Open http://localhost:3000. In MetaMask, switch to **Sepolia** (Settings → Advanced → Show test networks if you don't see it). Click **connect wallet**.
+Open:
 
-The app reads the YODA token address and its decimals (2) directly from the deployed contract at connect time, so token amounts display and calculate correctly.
+```text
+http://localhost:3000
+```
 
----
+Switch MetaMask to Sepolia and connect.
 
-## Local development setup (fake token, no real money)
+## clean redeploy / replacing the live app address
 
-For development without needing Sepolia ETH or real YODA. Uses a locally deployed test token.
+Ethereum contracts cannot be overwritten at the same address. A redeploy always creates a new contract address. To "replace" the app, deploy a fresh contract and regenerate `src/config.js` so the frontend points to the new one.
 
-### Step 1 — install and compile
+If the contract code changed and Ignition says something like `reconciliation failed` or `artifact bytecodes have been changed`, delete the old local Ignition deployment record first:
 
 ```bash
-npm install
+rm -rf ignition/deployments/chain-11155111
+```
+
+Then redeploy normally:
+
+```bash
 npm run compile
+npm run deploy:sepolia
+npm run update-config:sepolia
 ```
 
-### Step 2 — start the local blockchain
+Check that `npm run update-config:sepolia` prints a new contract address. If it still prints the old one, the frontend is still pointing at the old contract and old on-chain history will still show.
 
-```bash
-npm run node
-```
-
-Leave this running. It starts a local Ethereum network at `http://127.0.0.1:8545` and prints 20 test accounts with private keys.
-
-### Step 3 — deploy locally
-
-In a second terminal:
-
-```bash
-npm run deploy:local
-```
-
-This deploys a fresh test YodaToken (1M supply to deployer) and BlockBuddy pointing at it.
-
-### Step 4 — sync the frontend config
-
-```bash
-npm run update-config
-```
-
-### Step 5 — start the server and connect MetaMask
+After updating config, restart the server:
 
 ```bash
 npm start
 ```
 
-Add the local network to MetaMask:
-- Network name: `Hardhat Local`
-- RPC URL: `http://127.0.0.1:8545`
-- Chain ID: `31337`
-- Currency symbol: `ETH`
+Then hard refresh the browser with `Ctrl+Shift+R`.
 
-Import a test account by copying one of the private keys printed by `npm run node` into MetaMask (account icon → Import account).
+## running on a domain
 
-The deployer account has 1M test YODA. Open http://localhost:3000 and connect.
+The frontend is just served from Express on port `3000`, so it works fine behind a Cloudflare Tunnel or similar reverse tunnel.
 
----
+Local server:
 
-## Running the tests
+```bash
+npm start
+```
+
+Tunnel target:
+
+```text
+http://localhost:3000
+```
+
+The domain only serves the frontend. Wallet signing and blockchain transactions still happen through the user's MetaMask in their browser.
+
+## local testing
+
+Run the automated tests:
 
 ```bash
 npm test
 ```
 
-Tests deploy their own fresh contract instances (with a local test token) and cover all main flows: posting requests, accepting, completing with payout, listing items, renting, returning with deposit refund, and ratings. No local node needed — Hardhat handles it internally.
+The tests deploy fresh local contracts and cover posting requests, accepting/completing requests, listing/renting/returning items, deposit refunds, and ratings.
 
----
+Hardhat is still used for compile, tests, and deployment. The live app itself does not need a local Hardhat node once the contract is deployed to Sepolia.
 
-## How the contract address gets into the frontend
+## optional local chain flow
 
-The contract address changes every time you redeploy. Instead of hardcoding it:
+There is a local deployment module with a fake local `YodaToken` for development/testing:
 
-1. `npm run deploy:sepolia` → Hardhat writes address to `ignition/deployments/chain-11155111/deployed_addresses.json`
-2. `npm run update-config:sepolia` → script reads that file and generates `src/config.js`
-3. `index.html` loads `config.js` before `app.js`, so `window.CONTRACT_ADDRESS` is ready
-4. `app.js` uses `window.CONTRACT_ADDRESS` to connect, then calls `contract.yoda()` to get the token address dynamically
+```bash
+npm run node
+```
 
-`src/config.js` is gitignored because it's machine/deployment-specific. Run `update-config` after every redeploy.
+In another terminal:
 
----
+```bash
+npm run deploy:local
+npm run update-config
+npm start
+```
 
-## YODA token
+The current frontend is mainly aimed at the Sepolia demo, so the main recommended path for the final project is the Sepolia flow above.
 
-The real YODA token on Sepolia has **2 decimals** (not the standard 18). The app reads the decimals directly from the token contract on connect and uses them for all amount parsing and display, so what you type is what gets charged.
+## frontend config
 
-- Contract: `0xbd27d0b7F9fedb5A2A2C3ceF5dC9c70f3CF64Af2` on Sepolia
-- To see your balance in MetaMask: Import token → paste that address
+`src/config.js` is generated and gitignored because the deployed contract address can change.
 
----
+After every deploy, run:
 
-## Troubleshooting
+```bash
+npm run update-config:sepolia
+```
 
-**"wrong network" error on connect**
-- Switch MetaMask to Sepolia. Go to Settings → Advanced → Show test networks if it's not visible.
+That writes:
 
-**"not enough YODA" before MetaMask even opens**
-- The app checks your balance upfront. Import the YODA token into MetaMask to see your balance, and make sure the connected account is the one holding tokens.
+```js
+window.CONTRACT_ADDRESS = "..."
+```
 
-**"you can't accept your own request"**
-- You need a second wallet/account on Sepolia to accept requests you posted. Switch accounts in MetaMask.
+The app reads that address, connects to BlockBuddy, then asks BlockBuddy which YODA token it uses.
 
-**Blank page or "contract not found" errors**
-- Make sure `src/config.js` exists and has a real address. Run `npm run update-config:sepolia` if missing.
-- Hard refresh the page: `Cmd+Shift+R` (Mac) or `Ctrl+Shift+R` (Windows/Linux).
+## demo flow
 
-**MetaMask nonce errors on local network**
-- Reset the account: Settings → Advanced → Clear activity tab data. Happens when you restart the Hardhat node.
+Use two MetaMask accounts for the cleanest demo:
 
-**deploy:local fails with "no network named localhost"**
-- `npm run node` must be running in another terminal first.
+1. account A lists an item or posts a request.
+2. account B rents the item or accepts the request.
+3. account A/B can rate the other wallet using the visible wallet address/rate buttons.
+4. the ratings tab can show both the average score and recent rating comments.
 
-**need to send test YODA to another local account**
-- The deployer account gets 1M test YODA on local deploy. To send some to another account, use the Hardhat console:
-  ```bash
-  npx hardhat console --network localhost
-  ```
-  ```js
-  const token = await ethers.getContractAt("YodaToken", "0xYODA_ADDRESS")
-  await token.distribute("0xRECIPIENT", ethers.parseUnits("1000", 18))
-  ```
+For rentals, the UI shows the Product ID and a confirmation message when the item is rented. For requests, the UI shows the Request ID and wallet addresses for the poster/helper.
+
+## troubleshooting
+
+If the app shows old requests/items after redeploying, `src/config.js` is probably still pointing at the old contract address. Run:
+
+```bash
+npm run update-config:sepolia
+```
+
+Then restart `npm start` and hard refresh.
+
+If `deploy:sepolia` fails with an Ignition reconciliation/bytecode message, remove the local deployment record:
+
+```bash
+rm -rf ignition/deployments/chain-11155111
+```
+
+Then deploy again.
+
+If MetaMask says wrong network, switch to Sepolia.
+
+If a paid action says not enough YODA, make sure the connected wallet has YODA and that the YODA token is imported in MetaMask.
+
+If you try to accept your own request or rent your own item, the contract rejects it by design. Use a second wallet for those actions.
+
+If comments do not show, connect a wallet first and click `refresh comments` in the ratings tab. Comments come from event logs, so they only exist after someone submits a rating with a comment.
+
+## submission notes
+
+Do not commit:
+
+- `.env`
+- `node_modules/`
+- `artifacts/`
+- `cache/`
+- `typechain-types/`
+- `ignition/deployments/`
+- `src/config.js`
+
+Those are already covered by `.gitignore`.
+
+The public YODA token address and public deployed BlockBuddy address are okay to show. Private keys and real RPC keys are not.

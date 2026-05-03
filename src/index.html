@@ -20,14 +20,14 @@
   </div>
 
   <div id="nav">
-    <button class="nav-btn active" onclick="showTab('requests')">help requests</button>
-    <button class="nav-btn" onclick="showTab('rentals')">rentals</button>
-    <button class="nav-btn" onclick="showTab('ratings')">ratings</button>
+    <button class="nav-btn active" data-tab="requests" onclick="showTab('requests')">help requests</button>
+    <button class="nav-btn" data-tab="rentals" onclick="showTab('rentals')">rentals</button>
+    <button class="nav-btn" data-tab="ratings" onclick="showTab('ratings')">ratings</button>
   </div>
 
   <div id="status-bar" class="hidden"></div>
 
-  <!-- HELP REQUESTS TAB -->
+  <!-- help requests tab -->
   <div id="tab-requests" class="tab">
 
     <div class="section-box">
@@ -54,7 +54,7 @@
 
   </div>
 
-  <!-- RENTALS TAB -->
+  <!-- rentals tab -->
   <div id="tab-rentals" class="tab hidden">
 
     <div class="section-box">
@@ -76,7 +76,7 @@
 
   </div>
 
-  <!-- RATINGS TAB -->
+  <!-- ratings tab -->
   <div id="tab-ratings" class="tab hidden">
 
     <div class="section-box">
@@ -102,11 +102,19 @@
       <div id="rating-result"></div>
     </div>
 
+    <div class="section-box">
+      <h2>recent rating comments</h2>
+      <button onclick="loadRatingComments()">refresh comments</button>
+      <div id="comments-list">
+        <p class="empty-msg">click refresh to load comments</p>
+      </div>
+    </div>
+
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/ethers@6.7.0/dist/ethers.umd.min.js"></script>
-  <!-- config.js is auto-generated after deployment (npm run update-config) -->
-  <!-- it sets window.CONTRACT_ADDRESS so app.js knows which contract to talk to -->
+  <!-- config.js gets generated after deploy/update-config -->
+  <!-- app.js reads window.CONTRACT_ADDRESS from there -->
   <script src="config.js"></script>
   <script src="app.js"></script>
 

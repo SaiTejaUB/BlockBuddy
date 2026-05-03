@@ -1,40 +1,40 @@
-// this is the main frontend script
-// it connects MetaMask to the smart contract and handles all the button clicks
+// main frontend stuff
+// connects metamask, talks to the contract, wires up the buttons
 //
-// CONTRACT_ADDRESS comes from src/config.js which gets generated after you deploy
-// run "npm run update-config" after deploying to update it automatically
+// CONTRACT_ADDRESS comes from config.js after deploy/update-config
 
 var CONTRACT_ADDRESS = window.CONTRACT_ADDRESS;
 
-// this is the ABI - basically a list of all the functions the contract has
-// ethers.js needs this to know how to talk to the contract
-// you have to keep this in sync with what's actually in BlockBuddy.sol
+// tiny hand-written abi, just the funcs the ui uses
+// if BlockBuddy.sol changes, this has to match it
 var CONTRACT_ABI = [
   "function postRequest(string title, string description, uint8 category, uint256 reward) public",
   "function acceptRequest(uint256 requestId) public",
   "function completeRequest(uint256 requestId) public",
   "function getRequest(uint256 requestId) public view returns (string, string, uint8, uint256, address, uint8)",
   "function getRequestCount() public view returns (uint256)",
+  "function requests(uint256 requestId) public view returns (string, string, uint8, uint256, address, address, uint8)",
   "function listItem(string name, string description, uint256 pricePerDay, uint256 deposit) public",
   "function rentItem(uint256 itemId, uint256 numDays) public",
   "function returnItem(uint256 itemId) public",
   "function getItem(uint256 itemId) public view returns (string, string, uint256, uint256, address, bool)",
   "function getItemCount() public view returns (uint256)",
+  "function items(uint256 itemId) public view returns (string, string, uint256, uint256, address, address, uint256, bool)",
   "function rateUser(address user, uint8 score, string comment) public",
   "function getRating(address user) public view returns (uint256 totalScore, uint256 ratingCount)",
-  "function yoda() public view returns (address)"
+  "function yoda() public view returns (address)",
+  "event UserRated(address indexed rated, address indexed rater, uint8 score, string comment)"
 ];
 
-// we only need approve() from the token contract
-// before spending someone's tokens the contract needs their permission
+// only using the erc20 bits needed for yoda payments
 var YODA_ABI = [
   "function approve(address spender, uint256 amount) public returns (bool)",
   "function balanceOf(address account) public view returns (uint256)",
   "function decimals() public view returns (uint8)"
 ];
 
-var provider, signer, contract, yodaContract, yodaDecimals;
-var selectedStar = 0; // tracks which star the user clicked in the rating UI
+var provider, signer, contract, yodaContract, yodaDecimals, connectedAccount;
+var selectedStar = 0; // what the user picked in the star ui
 
 function getReadableError(err) {
   if (!err) return "something went wrong";
@@ -46,6 +46,47 @@ function getReadableError(err) {
   return "something went wrong";
 }
 
+function escapeHtml(value) {
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
+function isZeroAddress(addr) {
+  return !addr || addr.toLowerCase() === "0x0000000000000000000000000000000000000000";
+}
+
+function shortAddress(addr) {
+  if (isZeroAddress(addr)) return "none yet";
+  return addr.slice(0, 6) + "..." + addr.slice(-4);
+}
+
+function canRateAddress(addr) {
+  return !isZeroAddress(addr) && (!connectedAccount || addr.toLowerCase() !== connectedAccount.toLowerCase());
+}
+
+function walletRow(label, addr) {
+  var displayAddr = isZeroAddress(addr) ? "none yet" : addr;
+  var rateBtn = canRateAddress(addr)
+    ? " <button class='mini-btn' onclick=\"useRatingTarget('" + addr + "')\">rate</button>"
+    : "";
+
+  return "<div class='wallet-row'>" +
+    "<span class='wallet-label'>" + label + "</span>" +
+    "<code class='wallet-address' title='" + addr + "'>" + displayAddr + "</code>" +
+    rateBtn +
+    "</div>";
+}
+
+function useRatingTarget(addr) {
+  document.getElementById("rate-address").value = addr;
+  showTab("ratings");
+  showStatus("rating target set: " + shortAddress(addr), "ok");
+}
+
 async function connectWallet() {
   if (!window.ethereum) {
     showStatus("MetaMask not found", "err");
@@ -53,12 +94,13 @@ async function connectWallet() {
   }
 
   try {
-    // this pops open the MetaMask dialog asking the user to connect
+    // ask metamask for the user's wallet
     var accounts = await window.ethereum.request({ method: "eth_requestAccounts" });
+    connectedAccount = accounts[0];
     provider = new ethers.BrowserProvider(window.ethereum);
-    signer = await provider.getSigner(); // signer = the connected wallet, used to send txs
+    signer = await provider.getSigner(); // connected wallet, used for txs
 
-    // make sure the user is on Sepolia before doing anything
+    // this demo is sepolia only
     var network = await provider.getNetwork();
     if (network.chainId !== 11155111n) {
       showStatus("wrong network — please switch MetaMask to Sepolia testnet", "err");
@@ -67,33 +109,36 @@ async function connectWallet() {
 
     contract = new ethers.Contract(CONTRACT_ADDRESS, CONTRACT_ABI, signer);
 
-    // get the yoda token address from the main contract
-    // we need a reference to it for approve() calls before token transfers
+    // get yoda from the marketplace contract, then talk to yoda too
     var yodaAddress = await contract.yoda();
     yodaContract = new ethers.Contract(yodaAddress, YODA_ABI, signer);
 
-    // read the actual decimals from the token so we parse/format amounts correctly
+    // class yoda has 2 decimals, local token has 18, so read it instead of guessing
     yodaDecimals = await yodaContract.decimals();
 
-    // show a shortened version of the address in the header
-    document.getElementById("account-display").textContent = accounts[0].slice(0, 6) + "..." + accounts[0].slice(-4);
+    // short address in the header
+    document.getElementById("account-display").textContent = shortAddress(accounts[0]);
     document.getElementById("connect-btn").textContent = "connected";
     document.getElementById("connect-btn").disabled = true;
     showStatus("wallet connected!", "ok");
+    loadRatingComments();
   } catch (err) {
     showStatus("error: " + getReadableError(err), "err");
   }
 }
 
 function showTab(name) {
-  // hide all tabs then show the one that was clicked
+  // hide all tabs then show the one clicked
   document.getElementById("tab-requests").classList.add("hidden");
   document.getElementById("tab-rentals").classList.add("hidden");
   document.getElementById("tab-ratings").classList.add("hidden");
   document.getElementById("tab-" + name).classList.remove("hidden");
 
   document.querySelectorAll(".nav-btn").forEach(function(b) { b.classList.remove("active"); });
-  event.target.classList.add("active");
+  var clicked = typeof event !== "undefined" && event && event.target
+    ? event.target
+    : document.querySelector(".nav-btn[data-tab='" + name + "']");
+  if (clicked) clicked.classList.add("active");
 }
 
 async function postRequest() {
@@ -109,8 +154,7 @@ async function postRequest() {
   try {
     var rewardVal = reward ? ethers.parseUnits(reward, yodaDecimals) : 0n;
 
-    // if there's a reward, we have to approve the transfer first
-    // the contract calls transferFrom() which needs prior approval from the user
+    // reward payments need approve first, bc the contract pulls yoda with transferFrom
     if (rewardVal > 0) {
       var balance = await yodaContract.balanceOf(await signer.getAddress());
       if (balance < rewardVal) {
@@ -124,7 +168,7 @@ async function postRequest() {
 
     showStatus("posting request...");
     var tx = await contract.postRequest(title, desc, cat, rewardVal);
-    await tx.wait(); // wait for the transaction to be mined
+    await tx.wait(); // wait for it to actually land on-chain
 
     showStatus("request posted!", "ok");
     document.getElementById("req-title").value = "";
@@ -151,15 +195,21 @@ async function loadRequests() {
 
     list.innerHTML = "";
     for (var i = 0; i < count; i++) {
-      var r = await contract.getRequest(i);
-      var status = Number(r[5]); // 0=open, 1=taken, 2=done
+      var r = await contract.requests(i);
+      var status = Number(r[6]); // 0=open, 1=taken, 2=done
+      var poster = r[4];
+      var helper = r[5];
 
       var card = document.createElement("div");
       card.className = "card";
       card.innerHTML =
-        "<div class='card-title'>" + r[0] + " <span class='badge " + statuses[status] + "'>" + statuses[status] + "</span></div>" +
-        "<div class='card-desc'>" + r[1] + "</div>" +
+        "<div class='card-title'><span class='product-id'>Request ID #" + i + "</span>" + escapeHtml(r[0]) + " <span class='badge " + statuses[status] + "'>" + statuses[status] + "</span></div>" +
+        "<div class='card-desc'>" + escapeHtml(r[1]) + "</div>" +
         "<div class='card-meta'>category: " + categories[Number(r[2])] + " | reward: " + ethers.formatUnits(r[3], yodaDecimals) + " tokens</div>" +
+        "<div class='wallet-lines'>" +
+          walletRow("poster", poster) +
+          walletRow("helper", helper) +
+        "</div>" +
         (status === 0 ? "<button class='accept-btn' onclick='acceptRequest(" + i + ")'>accept</button>" : "") +
         (status === 1 ? "<button onclick='markDone(" + i + ")'>mark complete</button>" : "");
 
@@ -213,7 +263,7 @@ async function listItem() {
 
   try {
     showStatus("listing item...");
-    // ethers.parseEther converts a human-readable number like "5" to wei (5 * 10^18)
+    // parse with yodaDecimals, not hardcoded 18
     var tx = await contract.listItem(name, desc, ethers.parseUnits(price, yodaDecimals), ethers.parseUnits(deposit || "0", yodaDecimals));
     await tx.wait();
     showStatus("item listed!", "ok");
@@ -239,15 +289,21 @@ async function loadItems() {
 
     list.innerHTML = "";
     for (var i = 0; i < count; i++) {
-      var item = await contract.getItem(i);
-      var isRented = item[5];
+      var item = await contract.items(i);
+      var owner = item[4];
+      var renter = item[5];
+      var isRented = item[7];
 
       var card = document.createElement("div");
       card.className = "card";
       card.innerHTML =
-        "<div class='card-title'>" + item[0] + " <span class='badge " + (isRented ? "taken" : "open") + "'>" + (isRented ? "rented" : "available") + "</span></div>" +
-        "<div class='card-desc'>" + item[1] + "</div>" +
+        "<div class='card-title'><span class='product-id'>Product ID #" + i + "</span>" + escapeHtml(item[0]) + " <span class='badge " + (isRented ? "taken" : "open") + "'>" + (isRented ? "rented" : "available") + "</span></div>" +
+        "<div class='card-desc'>" + escapeHtml(item[1]) + "</div>" +
         "<div class='card-meta'>" + ethers.formatUnits(item[2], yodaDecimals) + " tokens/day | deposit: " + ethers.formatUnits(item[3], yodaDecimals) + " tokens</div>" +
+        "<div class='wallet-lines'>" +
+          walletRow("owner", owner) +
+          walletRow("renter", renter) +
+        "</div>" +
         (!isRented
           ? "<input type='number' id='days-" + i + "' placeholder='how many days?' min='1' /> <button class='accept-btn' onclick='rentItem(" + i + ")'>rent</button>"
           : "<button onclick='returnItem(" + i + ")'>return item</button>");
@@ -267,7 +323,7 @@ async function rentItem(id) {
 
   try {
     var item = await contract.getItem(id);
-    // total = (price per day * number of days) + deposit
+    // total = rental days + deposit
     var totalCost = (item[2] * BigInt(days)) + item[3];
 
     var balance = await yodaContract.balanceOf(await signer.getAddress());
@@ -282,7 +338,7 @@ async function rentItem(id) {
     showStatus("renting...");
     var tx = await contract.rentItem(id, days);
     await tx.wait();
-    showStatus("item rented!", "ok");
+    showStatus("rental confirmed: Product ID #" + id + " rented to your wallet for " + days + " day(s)", "ok");
     loadItems();
   } catch (err) {
     var errorMessage = getReadableError(err);
@@ -307,7 +363,7 @@ async function returnItem(id) {
   }
 }
 
-// highlights the stars up to whichever one was clicked
+// light up the stars through the one clicked
 function setStar(n) {
   selectedStar = n;
   document.querySelectorAll(".star-btn").forEach(function(b, i) {
@@ -333,6 +389,7 @@ async function submitRating() {
     document.getElementById("rate-address").value = "";
     document.getElementById("rate-comment").value = "";
     setStar(0);
+    loadRatingComments();
   } catch (err) {
     showStatus("error: " + getReadableError(err), "err");
   }
@@ -354,7 +411,7 @@ async function lookupRating() {
 
     var avg = (total / count).toFixed(1);
 
-    // build a star display like ★★★☆☆
+    // build the little star text display
     var stars = "";
     for (var i = 0; i < 5; i++) stars += i < Math.round(avg) ? "★" : "☆";
 
@@ -364,7 +421,50 @@ async function lookupRating() {
   }
 }
 
-// shows a status message at the top - type "ok" = green, "err" = red, blank = neutral
+async function loadRatingComments() {
+  var list = document.getElementById("comments-list");
+  if (!list) return;
+  if (!contract) { list.innerHTML = "<p>connect wallet first</p>"; return; }
+
+  list.innerHTML = "<p>loading...</p>";
+
+  try {
+    var filter = contract.filters.UserRated();
+    var events = await contract.queryFilter(filter, 0, "latest");
+
+    if (events.length === 0) {
+      list.innerHTML = "<p>no rating comments yet</p>";
+      return;
+    }
+
+    list.innerHTML = "";
+    events.slice(-10).reverse().forEach(function(ev) {
+      var rated = ev.args.rated;
+      var rater = ev.args.rater;
+      var score = Number(ev.args.score);
+      var comment = ev.args.comment || "(no comment)";
+
+      var row = document.createElement("div");
+      row.className = "comment-card";
+      row.innerHTML =
+        "<div class='comment-top'>" +
+          "<span class='badge open'>" + score + " / 5</span>" +
+          "<button class='mini-btn' onclick=\"useRatingTarget('" + rated + "')\">rate same wallet</button>" +
+        "</div>" +
+        "<div class='comment-text'>" + escapeHtml(comment) + "</div>" +
+        "<div class='wallet-lines'>" +
+          walletRow("rated", rated) +
+          walletRow("rater", rater) +
+        "</div>";
+
+      list.appendChild(row);
+    });
+  } catch (err) {
+    list.innerHTML = "<p>error: " + getReadableError(err) + "</p>";
+  }
+}
+
+// status msg at the top, ok=green, err=red
 function showStatus(msg, type) {
   var bar = document.getElementById("status-bar");
   bar.textContent = msg;

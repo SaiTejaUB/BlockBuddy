@@ -11,7 +11,7 @@ body {
   font-size: 14px;
 }
 
-/* header */
+/* top bar */
 
 #header {
   background: #1a1a2e;
@@ -67,7 +67,7 @@ body {
   background: #afd0f7;
 }
 
-/* nav */
+/* tab nav */
 
 #nav {
   background: #16213e;
@@ -99,7 +99,7 @@ body {
   border-color: #7eb8f7;
 }
 
-/* status bar */
+/* status msg */
 
 #status-bar {
   padding: 8px 20px;
@@ -125,7 +125,7 @@ body {
   display: none !important;
 }
 
-/* tabs */
+/* tab pages */
 
 .tab {
   padding: 20px;
@@ -136,7 +136,7 @@ body {
   gap: 20px;
 }
 
-/* section boxes */
+/* main boxes */
 
 .section-box {
   background: #fff;
@@ -203,7 +203,7 @@ body {
   cursor: not-allowed;
 }
 
-/* request / item cards */
+/* request/item cards */
 
 .card {
   border: 1px solid #ddd;
@@ -221,6 +221,18 @@ body {
   color: #1a1a2e;
 }
 
+.product-id {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 2px 6px;
+  border: 1px solid #c5d5f5;
+  border-radius: 3px;
+  background: #eef5ff;
+  color: #244b75;
+  font-size: 0.72rem;
+  font-weight: normal;
+}
+
 .card-desc {
   font-size: 0.8rem;
   color: #555;
@@ -233,6 +245,50 @@ body {
   display: flex;
   gap: 14px;
   flex-wrap: wrap;
+}
+
+.wallet-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 4px;
+  padding: 7px 8px;
+  background: #f1f5f8;
+  border: 1px solid #d8e1e8;
+  border-radius: 3px;
+}
+
+.wallet-row {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.74rem;
+}
+
+.wallet-label {
+  color: #666;
+}
+
+.wallet-address {
+  color: #1a1a2e;
+  background: transparent;
+  overflow-wrap: anywhere;
+}
+
+.section-box .mini-btn {
+  background: transparent;
+  border: 1px solid #9bb8d2;
+  color: #244b75;
+  padding: 2px 7px;
+  cursor: pointer;
+  font-family: monospace;
+  font-size: 0.72rem;
+  border-radius: 3px;
+}
+
+.section-box .mini-btn:hover {
+  background: #e4eef7;
 }
 
 .card-actions {
@@ -311,13 +367,44 @@ body {
   margin-left: 6px;
 }
 
-/* rating result */
+/* rating lookup */
 
 #rating-result {
   margin-top: 6px;
   font-size: 0.82rem;
   color: #333;
   line-height: 1.7;
+}
+
+#comments-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.comment-card {
+  border: 1px solid #ddd;
+  border-radius: 3px;
+  padding: 10px;
+  background: #fafafa;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.comment-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.comment-text {
+  color: #333;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .empty-msg {

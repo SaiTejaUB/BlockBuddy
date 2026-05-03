@@ -4,8 +4,7 @@ const path = require("path");
 const app = express();
 const PORT = 3000;
 
-// serve everything in the src/ folder as static files
-// so index.html, app.js, style.css, config.js all just work automatically
+// tiny static server for the frontend files
 app.use(express.static(path.join(__dirname, "src")));
 
 app.get("/", (req, res) => {

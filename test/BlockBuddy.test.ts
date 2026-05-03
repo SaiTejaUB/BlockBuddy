@@ -1,20 +1,19 @@
 import { expect } from "chai";
 import { ethers } from "hardhat";
 
-// these tests deploy fresh contracts for every single test (beforeEach)
-// that way each test starts clean and they don't interfere with each other
+// each test gets fresh contracts so old state doesnt mess with the next one
 
 describe("BlockBuddy", function () {
 
   var yoda: any;
   var blockBuddy: any;
-  var owner: any;  // the deployer wallet
-  var user1: any;  // test neighbour 1
-  var user2: any;  // test neighbour 2
+  var owner: any;  // deployer wallet
+  var user1: any;  // fake neighbor 1
+  var user2: any;  // fake neighbor 2
 
-  // this runs before every test - deploys both contracts and gives users some tokens
+  // reset the mini world before every test
   beforeEach(async function () {
-    [owner, user1, user2] = await ethers.getSigners(); // hardhat gives us fake wallets
+    [owner, user1, user2] = await ethers.getSigners(); // hardhat fake wallets
 
     var YodaToken = await ethers.getContractFactory("YodaToken");
     yoda = await YodaToken.deploy(1_000_000);
@@ -22,7 +21,7 @@ describe("BlockBuddy", function () {
     var BlockBuddy = await ethers.getContractFactory("BlockBuddy");
     blockBuddy = await BlockBuddy.deploy(await yoda.getAddress());
 
-    // give each test user 10,000 tokens so they can actually do stuff
+    // give the test users enough yoda to actually use the app
     await yoda.distribute(user1.address, 10_000);
     await yoda.distribute(user2.address, 10_000);
   });
@@ -45,7 +44,7 @@ describe("BlockBuddy", function () {
 
   it("posts a request with a yoda reward", async function () {
     var reward = ethers.parseEther("50");
-    // have to approve before posting, otherwise the contract can't pull the tokens
+    // approve first or blockbuddy cant pull the yoda
     await yoda.connect(user1).approve(await blockBuddy.getAddress(), reward);
     await blockBuddy.connect(user1).postRequest("help moving sofa", "3rd floor no elevator", 1, reward);
 
@@ -59,7 +58,7 @@ describe("BlockBuddy", function () {
     await blockBuddy.connect(user2).acceptRequest(0);
 
     var [, , , , , status] = await blockBuddy.getRequest(0);
-    expect(status).to.equal(1); // 1 = taken
+    expect(status).to.equal(1); // taken
   });
 
   it("poster can complete a request and reward is paid out", async function () {
@@ -69,10 +68,10 @@ describe("BlockBuddy", function () {
     await blockBuddy.connect(user2).acceptRequest(0);
 
     var balBefore = await yoda.balanceOf(user2.address);
-    await blockBuddy.connect(user1).completeRequest(0); // user1 (poster) marks it done
+    await blockBuddy.connect(user1).completeRequest(0); // poster marks it done
     var balAfter = await yoda.balanceOf(user2.address);
 
-    expect(balAfter - balBefore).to.equal(reward); // user2 got paid
+    expect(balAfter - balBefore).to.equal(reward); // helper got paid
   });
 
   it("user1 can list an item", async function () {
@@ -84,7 +83,7 @@ describe("BlockBuddy", function () {
   it("user2 can rent an item", async function () {
     await blockBuddy.connect(user1).listItem("ladder", "6ft step ladder", ethers.parseEther("5"), ethers.parseEther("20"));
 
-    // 5 tokens/day * 2 days + 20 deposit = 30 total
+    // 5/day * 2 days + 20 deposit = 30 total
     var totalCost = ethers.parseEther("30");
     await yoda.connect(user2).approve(await blockBuddy.getAddress(), totalCost);
     await blockBuddy.connect(user2).rentItem(0, 2);
@@ -97,7 +96,7 @@ describe("BlockBuddy", function () {
     var deposit = ethers.parseEther("20");
     await blockBuddy.connect(user1).listItem("tent", "2 person tent", ethers.parseEther("5"), deposit);
 
-    var totalCost = ethers.parseEther("25"); // 5 * 1 day + 20 deposit
+    var totalCost = ethers.parseEther("25"); // 5 for one day + 20 deposit
     await yoda.connect(user2).approve(await blockBuddy.getAddress(), totalCost);
     await blockBuddy.connect(user2).rentItem(0, 1);
 
@@ -105,7 +104,7 @@ describe("BlockBuddy", function () {
     await blockBuddy.connect(user2).returnItem(0);
     var balAfter = await yoda.balanceOf(user2.address);
 
-    expect(balAfter - balBefore).to.equal(deposit); // should get deposit back
+    expect(balAfter - balBefore).to.equal(deposit); // deposit came back
   });
 
   it("user1 can rate user2", async function () {

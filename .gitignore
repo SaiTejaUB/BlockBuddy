@@ -1,36 +1,36 @@
-# ── Dependencies ────────────────────────────────────────────────────────────
+# deps
 node_modules/
 
-# ── Hardhat build outputs ────────────────────────────────────────────────────
+# hardhat build stuff
 artifacts/
 cache/
 typechain-types/
 
-# ── Deployment artifacts (machine-specific, regenerated on deploy) ───────────
+# deploy outputs, can be regenerated
 ignition/deployments/
 
-# ── Auto-generated frontend config (regenerated after each deploy) ───────────
+# frontend config made after deploy
 src/config.js
 
-# ── Secrets — never commit these ────────────────────────────────────────────
+# secrets / keys
 .env
 *.pem
 *.key
 
-# ── OS junk ─────────────────────────────────────────────────────────────────
+# os junk
 .DS_Store
 Thumbs.db
 
-# ── Editor/IDE ───────────────────────────────────────────────────────────────
+# editor stuff
 .vscode/
 .idea/
 *.swp
 *.swo
 
-# ── Logs ────────────────────────────────────────────────────────────────────
+# logs
 *.log
 npm-debug.log*
 
-# ── Temp ────────────────────────────────────────────────────────────────────
+# random temp files
 *.tmp
 *.bak

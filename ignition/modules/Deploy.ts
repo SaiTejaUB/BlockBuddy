@@ -1,14 +1,13 @@
 import { buildModule } from "@nomicfoundation/hardhat-ignition/modules";
 
-// this is the deploy script - hardhat ignition reads it and deploys things in order
-// you have to deploy YodaToken first because BlockBuddy needs its address in the constructor
+// local deploy script
+// makes a fake yoda first, then points blockbuddy at it
 export default buildModule("BlockBuddyDeploy", (m) => {
 
-  // 1 million tokens to start - seems like a lot but each token has 18 decimals
-  // so it's actually 1,000,000 * 10^18 under the hood
+  // big test supply for local messing around
   const yoda = m.contract("YodaToken", [1_000_000]);
 
-  // pass the yoda contract as an argument so BlockBuddy knows which token to use
+  // blockbuddy needs the token addr in the constructor
   const blockBuddy = m.contract("BlockBuddy", [yoda]);
 
   return { yoda, blockBuddy };
